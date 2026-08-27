@@ -1,9 +1,11 @@
 import { BarStrip } from "@/components/BarStrip";
 import { CategoryBars } from "@/components/CategoryBars";
+import { HabitGrid, HabitGridLegend } from "@/components/HabitGrid";
 import { StatCard } from "@/components/StatCard";
 import { formatDayShort, formatDuration, formatKm } from "@/lib/format";
 import {
   getDailyVolume,
+  getHabitStats,
   getPersonalRecords,
   getStreak,
   getTotalsSince,
@@ -13,21 +15,34 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function StatsPage() {
-  const [week, month, daily, byCategory, records, streak] = await Promise.all([
+  const [week, month, daily, byCategory, records, streak, habits] = await Promise.all([
     getTotalsSince(7),
     getTotalsSince(30),
     getDailyVolume(30),
     getVolumeByCategory(30),
     getPersonalRecords(),
     getStreak(),
+    getHabitStats(30),
   ]);
 
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-bold">Statistiques</h1>
 
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Habitudes (30 j)</h2>
+        {habits.length > 0 && <HabitGridLegend />}
+        {habits.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+            Aucune habitude suivie pour l&apos;instant.
+          </p>
+        ) : (
+          habits.map((habit) => <HabitGrid key={habit.id} habit={habit} />)
+        )}
+      </section>
+
       <section>
-        <h2 className="mb-2 text-sm font-semibold text-muted">30 derniers jours</h2>
+        <h2 className="mb-2 text-sm font-semibold text-muted">Sport — 30 derniers jours</h2>
         <div className="grid grid-cols-2 gap-2">
           <StatCard
             label="Séances"

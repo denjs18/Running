@@ -3,8 +3,9 @@ import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Calisthénie — suivi",
-  description: "Suivi simple des séances de callisthénie et de course à pied.",
+  title: "Suivi — callisthénie & habitudes",
+  description:
+    "Suivi quotidien des habitudes et des séances de callisthénie et de course à pied.",
 };
 
 export const viewport: Viewport = {
@@ -15,10 +16,10 @@ export const viewport: Viewport = {
 };
 
 const TABS = [
-  { href: "/", label: "Séances", icon: "🏋️" },
-  { href: "/historique", label: "Historique", icon: "🗓️" },
+  { href: "/", label: "Aujourd'hui", icon: "✅" },
+  { href: "/historique", label: "Séances", icon: "🏋️" },
   { href: "/stats", label: "Stats", icon: "📈" },
-  { href: "/exercices", label: "Exos", icon: "⚙️" },
+  { href: "/reglages", label: "Réglages", icon: "⚙️" },
 ];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

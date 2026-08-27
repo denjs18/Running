@@ -11,6 +11,11 @@
   /* Teinte des marques de données : validée sur le fond sombre (bande de
      clarté OKLCH dark + contraste >= 3:1). L'accent clair sert au texte. */
   --color-chart: #2fae7a;
+  /* Statuts d'habitude. La paire vert/rouge est proche en deutéranopie
+     (ΔE 6,3) : elle n'est jamais employée seule — un glyphe ✓/✗ ou une
+     forme pleine/contour porte toujours l'information en parallèle. */
+  --color-win: #2fae7a;
+  --color-miss: #e5484d;
 }
 
 :root {

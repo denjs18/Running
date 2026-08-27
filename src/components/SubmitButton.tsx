@@ -7,11 +7,13 @@ export function SubmitButton({
   className = "",
   pendingLabel,
   title,
+  style,
 }: {
   children: React.ReactNode;
   className?: string;
   pendingLabel?: string;
   title?: string;
+  style?: React.CSSProperties;
 }) {
   const { pending } = useFormStatus();
   return (
@@ -19,6 +21,7 @@ export function SubmitButton({
       type="submit"
       disabled={pending}
       title={title}
+      style={style}
       className={`disabled:opacity-50 ${className}`}
     >
       {pending && pendingLabel ? pendingLabel : children}

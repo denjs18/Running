@@ -1,10 +1,13 @@
-# Suivi callisthénie
+# Suivi — habitudes & callisthénie
 
-Application de suivi d'entraînement : callisthénie (poids du corps et lesté),
-travail d'équilibre, gainage, et course à pied. Pensée pour être utilisée sur
-téléphone, pendant la séance, en deux ou trois tapes par série.
+Deux suivis dans une seule app, pensée pour le téléphone :
 
-## Principe
+- **les habitudes du jour** — sport, prière, avancée sur chaque projet, et les
+  travers à éviter — cochées en une tape ;
+- **les séances** de callisthénie (poids du corps et lesté), travail
+  d'équilibre, gainage et course à pied.
+
+## Les séances
 
 Une **séance** contient des **séries**. Chaque exercice se mesure d'une des
 trois façons suivantes, et l'interface n'affiche que les champs concernés :
@@ -19,18 +22,43 @@ Les valeurs proposées sont celles de la dernière fois que tu as fait
 l'exercice : enchaîner une série revient à taper « Ajouter ». Le bouton
 « ↻ idem » duplique une série déjà enregistrée.
 
+## Les habitudes
+
+Chaque habitude est soit **à faire** (sport, prière, avancer sur un projet),
+soit **à éviter** (sucres, procrastination…). Dans les deux cas, ✓ veut dire
+« tenue » : faite pour les premières, évitée pour les secondes. Le score du
+jour et les séries se lisent donc de la même façon partout.
+
+Trois états, pas deux :
+
+| État | Sens |
+|---|---|
+| ✓ | tenue |
+| ✕ | ratée |
+| rien | **non renseigné** — un jour oublié n'est pas un échec |
+
+C'est la distinction qui rend le suivi honnête : la série en cours n'est
+interrompue que par un ✕ explicite, jamais par un jour non rempli. Retaper sur
+le bouton actif efface la saisie du jour, et les flèches ‹ › permettent de
+rattraper un jour passé.
+
+Les habitudes livrées au départ (dont « Projet 1/2/3 ») sont **à renommer**
+depuis Réglages — c'est prévu pour.
+
 ## Écrans
 
-- **Séances** — bouton unique pour ouvrir (ou reprendre) la séance du jour,
-  volume des 7 derniers jours, série de jours consécutifs.
+- **Aujourd'hui** — les habitudes du jour avec le score, la séance du jour, et
+  le volume sport des 7 derniers jours. Navigation jour par jour.
 - **Séance** — saisie des séries, regroupées par exercice ; date, titre et
   notes repliés dans « Détails ».
-- **Historique** — toutes les séances, avec leurs totaux ; permet aussi de
-  créer une séance à une date passée.
-- **Stats** — volume jour par jour sur 30 jours (répétitions, tenue, course),
-  répartition par catégorie, records par exercice.
-- **Exos** — ajouter tes propres exercices, masquer ceux que tu ne fais pas.
-  Masquer plutôt que supprimer : les séances passées gardent leur historique.
+- **Séances** — l'historique complet, avec les totaux de chaque séance ;
+  permet aussi de créer une séance à une date passée.
+- **Stats** — pour chaque habitude, 30 jours en un coup d'œil, taux de
+  réussite et série en cours ; puis le volume sport jour par jour, la
+  répartition par catégorie et les records.
+- **Réglages** — habitudes (ajout, renommage, groupe) et exercices. Masquer
+  plutôt que supprimer : l'historique reste intact. La suppression définitive
+  n'est proposée qu'après masquage, pour qu'elle demande deux gestes.
 
 ## Mise en route
 
@@ -46,8 +74,9 @@ l'exercice : enchaîner une série revient à taper « Ajouter ». Le bouton
 3. Ouvre <http://localhost:3000>.
 
 `db:setup` est rejouable sans risque : le schéma utilise `create table if not
-exists` et le seed `on conflict do nothing`, donc tes données et tes exercices
-personnalisés sont préservés.
+exists` et le seed `on conflict do nothing`. Rejouer la commande après une
+mise à jour ajoute les nouvelles tables sans toucher aux séances, aux
+habitudes ni aux exercices déjà enregistrés.
 
 ## Déploiement
 
@@ -68,12 +97,16 @@ Pas d'ORM : les requêtes sont écrites en SQL dans `src/lib/queries.ts` et les
 ## Structure
 
 ```
-db/schema.sql          tables et index
-db/seed.sql            exercices de départ
+db/schema.sql          tables et index (sport + habitudes)
+db/seed.sql            exercices et habitudes de départ
 scripts/setup-db.mjs   joue les deux fichiers ci-dessus sur Neon
 src/lib/db.ts          connexion Neon (instanciée à la demande)
 src/lib/queries.ts     lectures
 src/lib/actions.ts     écritures (Server Actions)
-src/components/        saisie des séries, graphiques, cartes
+src/components/        cases à cocher, saisie des séries, graphiques
 src/app/               les quatre écrans
 ```
+
+Les tables `habits` / `habit_logs` et `sessions` / `workout_sets` sont
+indépendantes : ajouter l'un n'a pas touché à l'autre, et supprimer une
+habitude ne touche à aucune séance.

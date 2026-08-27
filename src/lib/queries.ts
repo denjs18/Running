@@ -1,6 +1,9 @@
 import { sql } from "@/lib/db";
 import type {
   Exercise,
+  Habit,
+  HabitStats,
+  HabitToday,
   Session,
   SessionSummary,
   SetWithExercise,
@@ -270,4 +273,161 @@ export async function getVolumeByCategory(days: number) {
     reps: Number(r.reps),
     sets: Number(r.sets),
   }));
+}
+
+// ── Habitudes ────────────────────────────────────────────────────────────────
+
+export async function getHabits(): Promise<Habit[]> {
+  const rows = await sql`
+    select id, name, kind, group_name, emoji, sort_order, is_archived
+    from habits
+    where is_archived = false
+    order by sort_order, name
+  `;
+  return rows as Habit[];
+}
+
+export async function getAllHabits(): Promise<Habit[]> {
+  const rows = await sql`
+    select id, name, kind, group_name, emoji, sort_order, is_archived
+    from habits
+    order by is_archived, sort_order, name
+  `;
+  return rows as Habit[];
+}
+
+/** Les habitudes actives avec leur statut pour un jour donné. */
+export async function getHabitsForDay(day: string): Promise<HabitToday[]> {
+  const rows = await sql`
+    select h.id, h.name, h.kind, h.group_name, h.emoji, h.sort_order, h.is_archived,
+           l.done
+    from habits h
+    left join habit_logs l on l.habit_id = h.id and l.day = ${day}::date
+    where h.is_archived = false
+    order by h.sort_order, h.name
+  `;
+  return rows.map((r) => ({
+    ...r,
+    status: r.done === null || r.done === undefined ? null : r.done ? "win" : "miss",
+  })) as HabitToday[];
+}
+
+/**
+ * Série en cours : jours consécutifs tenus, en remontant depuis aujourd'hui.
+ * Un jour non renseigné n'interrompt pas la série (on ne punit pas un oubli
+ * de saisie), un échec explicite l'interrompt.
+ */
+function computeStreak(logs: { day: string; done: boolean }[], today: string): number {
+  const byDay = new Map(logs.map((l) => [l.day, l.done]));
+  let streak = 0;
+  const cursor = new Date(`${today}T00:00:00Z`);
+
+  for (let i = 0; i < 400; i++) {
+    const iso = cursor.toISOString().slice(0, 10);
+    const done = byDay.get(iso);
+    if (done === false) break;
+    if (done === true) streak++;
+    // `undefined` : jour non renseigné, on continue de remonter sans compter.
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  return streak;
+}
+
+/** Habitudes avec série en cours, bilan sur 30 jours et historique jour par jour. */
+export async function getHabitStats(days = 30): Promise<HabitStats[]> {
+  const [habits, logs] = await Promise.all([
+    getHabits(),
+    sql`
+      select habit_id, day::text as day, done
+      from habit_logs
+      where day > current_date - 400
+      order by day desc
+    `,
+  ]);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const window: string[] = [];
+  const cursor = new Date(`${today}T00:00:00Z`);
+  for (let i = 0; i < days; i++) {
+    window.unshift(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+
+  const byHabit = new Map<number, { day: string; done: boolean }[]>();
+  for (const row of logs) {
+    const id = Number(row.habit_id);
+    const entry = { day: row.day as string, done: Boolean(row.done) };
+    const bucket = byHabit.get(id);
+    if (bucket) bucket.push(entry);
+    else byHabit.set(id, [entry]);
+  }
+
+  return habits.map((habit) => {
+    const habitLogs = byHabit.get(habit.id) ?? [];
+    const inWindow = new Map(
+      habitLogs.filter((l) => l.day >= window[0]).map((l) => [l.day, l.done]),
+    );
+    const wins = [...inWindow.values()].filter(Boolean).length;
+
+    return {
+      ...habit,
+      streak: computeStreak(habitLogs, today),
+      wins_30: wins,
+      misses_30: inWindow.size - wins,
+      logged_30: inWindow.size,
+      history: window.map((day) => {
+        const done = inWindow.get(day);
+        return { day, status: done === undefined ? null : done ? "win" : "miss" };
+      }),
+    } as HabitStats;
+  });
+}
+
+/** Score du jour : habitudes tenues / habitudes renseignées. */
+export async function getDayScore(day: string): Promise<{ wins: number; logged: number; total: number }> {
+  const rows = await sql`
+    select count(*) filter (where l.done) ::int as wins,
+           count(l.id)::int                     as logged,
+           count(h.id)::int                     as total
+    from habits h
+    left join habit_logs l on l.habit_id = h.id and l.day = ${day}::date
+    where h.is_archived = false
+  `;
+  const r = rows[0] ?? {};
+  return {
+    wins: Number(r.wins ?? 0),
+    logged: Number(r.logged ?? 0),
+    total: Number(r.total ?? 0),
+  };
+}
+
+/** Résumé de la séance d'un jour donné, s'il y en a une. */
+export async function getSessionSummaryForDay(day: string): Promise<SessionSummary | null> {
+  const rows = await sql`
+    select s.id,
+           s.performed_on::text as performed_on,
+           s.title,
+           s.notes,
+           coalesce(count(ws.id), 0)::int                     as set_count,
+           coalesce(sum(ws.reps), 0)::int                     as total_reps,
+           coalesce(sum(ws.duration_sec) filter (where e.kind = 'hold'), 0)::int as total_hold_sec,
+           coalesce(sum(ws.distance_km), 0)                   as total_km,
+           coalesce(
+             array_agg(distinct e.name) filter (where e.name is not null),
+             '{}'
+           )                                                  as exercise_names
+    from sessions s
+    left join workout_sets ws on ws.session_id = s.id
+    left join exercises e on e.id = ws.exercise_id
+    where s.performed_on = ${day}::date
+    group by s.id
+    order by s.id desc
+    limit 1
+  `;
+  if (!rows[0]) return null;
+  return {
+    ...rows[0],
+    total_km: num(rows[0].total_km) ?? 0,
+    exercise_names: (rows[0].exercise_names as string[]) ?? [],
+  } as SessionSummary;
 }

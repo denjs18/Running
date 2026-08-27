@@ -1,6 +1,7 @@
 import { createExercise, toggleExerciseArchived } from "@/lib/actions";
+import { HabitSettings } from "@/components/HabitSettings";
 import { SubmitButton } from "@/components/SubmitButton";
-import { getAllExercises } from "@/lib/queries";
+import { getAllExercises, getAllHabits } from "@/lib/queries";
 import { CATEGORIES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -11,12 +12,21 @@ const KINDS = [
   { id: "distance", label: "Distance" },
 ];
 
-export default async function ExercisesPage() {
-  const exercises = await getAllExercises();
+export default async function SettingsPage() {
+  const [exercises, habits] = await Promise.all([getAllExercises(), getAllHabits()]);
 
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-bold">Exercices</h1>
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-bold">Réglages</h1>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Habitudes suivies</h2>
+        <HabitSettings habits={habits} />
+      </section>
+
+      <hr className="border-line" />
+
+      <h2 className="-mb-2 text-sm font-semibold text-muted">Exercices</h2>
 
       <details className="rounded-2xl border border-line bg-panel p-3">
         <summary className="cursor-pointer text-sm font-semibold">

@@ -38,3 +38,31 @@ create table if not exists workout_sets (
 create index if not exists workout_sets_session_idx on workout_sets (session_id, position, id);
 create index if not exists workout_sets_exercise_idx on workout_sets (exercise_id, created_at desc);
 create index if not exists sessions_performed_on_idx on sessions (performed_on desc, id desc);
+
+-- ── Habitudes ───────────────────────────────────────────────────────────────
+
+create table if not exists habits (
+  id          serial primary key,
+  name        text        not null unique,
+  kind        text        not null default 'good',   -- good = à faire | avoid = à éviter
+  group_name  text,                                   -- « Santé », « Foi », « Projets »…
+  emoji       text,
+  sort_order  integer     not null default 100,
+  is_archived boolean     not null default false,
+  created_at  timestamptz not null default now(),
+  constraint habits_kind_check check (kind in ('good', 'avoid'))
+);
+
+-- Une ligne par habitude et par jour, uniquement les jours renseignés.
+-- Absence de ligne = non renseigné, ce qui reste différent d'un échec.
+-- done = true : habitude tenue (faite si `good`, évitée si `avoid`).
+create table if not exists habit_logs (
+  id         serial primary key,
+  habit_id   integer     not null references habits(id) on delete cascade,
+  day        date        not null default current_date,
+  done       boolean     not null,
+  created_at timestamptz not null default now(),
+  unique (habit_id, day)
+);
+
+create index if not exists habit_logs_day_idx on habit_logs (day desc, habit_id);

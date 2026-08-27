@@ -21,3 +21,16 @@ insert into exercises (name, category, kind, supports_weight, emoji, sort_order)
   ('Pistol squat',               'jambes',    'reps',     false, '🎯', 52),
   ('Course à pied',              'cardio',    'distance', false, '🏃', 60)
 on conflict (name) do nothing;
+
+-- Habitudes de départ. Tout est renommable et supprimable depuis l'app :
+-- les noms de projets notamment sont à adapter.
+insert into habits (name, kind, group_name, emoji, sort_order) values
+  ('Sport',            'good',  'Santé',   '🏋️', 10),
+  ('Prière',           'good',  'Foi',     '🙏', 20),
+  ('Projet 1',         'good',  'Projets', '🎯', 30),
+  ('Projet 2',         'good',  'Projets', '🎯', 31),
+  ('Projet 3',         'good',  'Projets', '🎯', 32),
+  ('Sucres',           'avoid', 'Santé',   '🍬', 40),
+  ('Procrastination',  'avoid', 'Travail', '⏳', 50),
+  ('Masturbation',     'avoid', 'Discipline', '🔒', 60)
+on conflict (name) do nothing;

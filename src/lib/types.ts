@@ -55,3 +55,31 @@ export type SessionSummary = Session & {
   total_km: number;
   exercise_names: string[];
 };
+
+export type HabitKind = "good" | "avoid";
+
+export type Habit = {
+  id: number;
+  name: string;
+  kind: HabitKind;
+  group_name: string | null;
+  emoji: string | null;
+  sort_order: number;
+  is_archived: boolean;
+};
+
+/**
+ * `null` = jour non renseigné, ce qui n'est pas un échec : on ne veut pas
+ * qu'un jour oublié compte comme une rechute.
+ */
+export type HabitStatus = "win" | "miss" | null;
+
+export type HabitToday = Habit & { status: HabitStatus };
+
+export type HabitStats = Habit & {
+  streak: number;
+  wins_30: number;
+  misses_30: number;
+  logged_30: number;
+  history: { day: string; status: HabitStatus }[];
+};

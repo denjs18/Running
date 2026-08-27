@@ -27,18 +27,22 @@ function toText(value: FormDataEntryValue | null): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-/** Ouvre (ou réutilise) la séance du jour et y envoie l'utilisateur. */
-export async function startTodaySession() {
-  const today = new Date().toISOString().slice(0, 10);
+/**
+ * Ouvre (ou réutilise) la séance d'un jour donné et y envoie l'utilisateur.
+ * Réutiliser plutôt que créer évite les doublons quand on revient dessus.
+ */
+export async function startSessionOnDay(formData: FormData) {
+  const day = toText(formData.get("day")) ?? new Date().toISOString().slice(0, 10);
+
   const existing = await sql`
-    select id from sessions where performed_on = ${today} order by id desc limit 1
+    select id from sessions where performed_on = ${day}::date order by id desc limit 1
   `;
 
   const id = existing[0]
     ? Number(existing[0].id)
     : Number(
         (
-          await sql`insert into sessions (performed_on) values (${today}) returning id`
+          await sql`insert into sessions (performed_on) values (${day}::date) returning id`
         )[0].id,
       );
 
@@ -164,7 +168,7 @@ export async function createExercise(formData: FormData) {
     values (${name}, ${category}, ${kind}, ${supportsWeight}, ${emoji})
     on conflict (name) do nothing
   `;
-  revalidatePath("/exercices");
+  revalidatePath("/reglages");
   revalidatePath("/");
 }
 
@@ -174,6 +178,87 @@ export async function toggleExerciseArchived(formData: FormData) {
   if (id === null) return;
 
   await sql`update exercises set is_archived = not is_archived where id = ${id}`;
-  revalidatePath("/exercices");
+  revalidatePath("/reglages");
   revalidatePath("/");
+}
+
+// ── Habitudes ────────────────────────────────────────────────────────────────
+
+/**
+ * Marque une habitude pour un jour. `status` vaut « win » (tenue), « miss »
+ * (ratée) ou « clear » pour revenir à « non renseigné ».
+ */
+export async function setHabitStatus(formData: FormData) {
+  const habitId = toInt(formData.get("habit_id"));
+  const status = toText(formData.get("status"));
+  const day = toText(formData.get("day")) ?? new Date().toISOString().slice(0, 10);
+  if (habitId === null || status === null) return;
+
+  if (status === "clear") {
+    await sql`delete from habit_logs where habit_id = ${habitId} and day = ${day}::date`;
+  } else {
+    await sql`
+      insert into habit_logs (habit_id, day, done)
+      values (${habitId}, ${day}::date, ${status === "win"})
+      on conflict (habit_id, day) do update set done = excluded.done
+    `;
+  }
+  revalidatePath("/");
+  revalidatePath("/stats");
+}
+
+export async function createHabit(formData: FormData) {
+  const name = toText(formData.get("name"));
+  const kind = toText(formData.get("kind")) === "avoid" ? "avoid" : "good";
+  const group = toText(formData.get("group_name"));
+  const emoji = toText(formData.get("emoji"));
+  if (!name) return;
+
+  await sql`
+    insert into habits (name, kind, group_name, emoji)
+    values (${name}, ${kind}, ${group}, ${emoji})
+    on conflict (name) do nothing
+  `;
+  revalidatePath("/reglages");
+  revalidatePath("/");
+}
+
+/** Renommer compte : les habitudes « Projet 1/2/3 » sont là pour être adaptées. */
+export async function renameHabit(formData: FormData) {
+  const id = toInt(formData.get("habit_id"));
+  const name = toText(formData.get("name"));
+  if (id === null || !name) return;
+
+  const group = toText(formData.get("group_name"));
+  const emoji = toText(formData.get("emoji"));
+
+  await sql`
+    update habits set name = ${name}, group_name = ${group}, emoji = ${emoji}
+    where id = ${id}
+  `;
+  revalidatePath("/reglages");
+  revalidatePath("/");
+  revalidatePath("/stats");
+}
+
+/** Archiver plutôt que supprimer : l'historique des jours tenus reste lisible. */
+export async function toggleHabitArchived(formData: FormData) {
+  const id = toInt(formData.get("habit_id"));
+  if (id === null) return;
+
+  await sql`update habits set is_archived = not is_archived where id = ${id}`;
+  revalidatePath("/reglages");
+  revalidatePath("/");
+  revalidatePath("/stats");
+}
+
+/** Suppression définitive, avec les jours enregistrés (cascade). */
+export async function deleteHabit(formData: FormData) {
+  const id = toInt(formData.get("habit_id"));
+  if (id === null) return;
+
+  await sql`delete from habits where id = ${id}`;
+  revalidatePath("/reglages");
+  revalidatePath("/");
+  revalidatePath("/stats");
 }
