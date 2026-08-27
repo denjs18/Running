@@ -13,11 +13,16 @@ export function GoalBars({
   goals: Goals;
   progress: PeriodTotals;
 }) {
+  // Dans une jauge, un zéro doit se lire « 0 km / 10 km » : le tiret des
+  // formateurs (« pas de donnée ») ferait croire à une valeur manquante.
+  const km = (v: number) => (v === 0 ? "0 km" : formatKm(v));
+  const hold = (v: number) => (v === 0 ? "0min" : formatDuration(Math.round(v * 60)));
+
   const bars = [
     { label: "Séances", done: progress.sessions, target: goals.sessions_per_week, fmt: (v: number) => String(Math.round(v)) },
-    { label: "Course", done: progress.km, target: goals.km_per_week, fmt: (v: number) => formatKm(v) },
+    { label: "Course", done: progress.km, target: goals.km_per_week, fmt: km },
     { label: "Répétitions", done: progress.reps, target: goals.reps_per_week, fmt: (v: number) => String(Math.round(v)) },
-    { label: "Tenue", done: progress.hold_sec / 60, target: goals.hold_min_per_week, fmt: (v: number) => formatDuration(Math.round(v * 60)) },
+    { label: "Tenue", done: progress.hold_sec / 60, target: goals.hold_min_per_week, fmt: hold },
   ].filter((bar) => bar.target > 0);
 
   if (bars.length === 0) {
