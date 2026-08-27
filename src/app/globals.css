@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0b0f14;
+  --color-panel: #151b23;
+  --color-panel-2: #1c242e;
+  --color-line: #2a3541;
+  --color-accent: #7dd3a0;
+  --color-accent-soft: #1e3a2b;
+  --color-muted: #8b9aab;
+  /* Teinte des marques de données : validée sur le fond sombre (bande de
+     clarté OKLCH dark + contraste >= 3:1). L'accent clair sert au texte. */
+  --color-chart: #2fae7a;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-ink);
+  color: #eef3f8;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Les steppers de saisie : on masque les flèches natives, on a nos boutons. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}

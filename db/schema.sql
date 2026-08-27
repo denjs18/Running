@@ -1,0 +1,40 @@
+-- Schéma de l'app de suivi callisthénie / course à pied.
+-- Idempotent : on peut le rejouer sans casser les données existantes.
+
+create table if not exists exercises (
+  id              serial primary key,
+  name            text        not null unique,
+  category        text        not null,                    -- equilibre | push | pull | core | jambes | cardio
+  kind            text        not null,                    -- reps | hold | distance
+  supports_weight boolean     not null default false,       -- lest / poids additionnel
+  emoji           text,
+  sort_order      integer     not null default 100,
+  is_archived     boolean     not null default false,
+  created_at      timestamptz not null default now(),
+  constraint exercises_kind_check check (kind in ('reps', 'hold', 'distance'))
+);
+
+create table if not exists sessions (
+  id            serial primary key,
+  performed_on  date        not null default current_date,
+  title         text,
+  notes         text,
+  created_at    timestamptz not null default now()
+);
+
+-- Une ligne = une série effectuée. L'interface les regroupe par exercice.
+create table if not exists workout_sets (
+  id           serial primary key,
+  session_id   integer     not null references sessions(id) on delete cascade,
+  exercise_id  integer     not null references exercises(id) on delete restrict,
+  position     integer     not null default 0,
+  reps         integer,                                     -- kind = reps
+  weight_kg    numeric(6,2),                                -- lest éventuel
+  duration_sec integer,                                     -- kind = hold, ou durée d'une course
+  distance_km  numeric(6,2),                                -- kind = distance
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists workout_sets_session_idx on workout_sets (session_id, position, id);
+create index if not exists workout_sets_exercise_idx on workout_sets (exercise_id, created_at desc);
+create index if not exists sessions_performed_on_idx on sessions (performed_on desc, id desc);
