@@ -1,7 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import {
+  COOKIE_NAME,
+  MAX_AGE_SECONDS,
+  checkPassword,
+  createToken,
+} from "@/lib/auth";
 import { sql } from "@/lib/db";
 import type { ExerciseKind } from "@/lib/types";
 
@@ -86,6 +93,25 @@ export async function deleteSession(formData: FormData) {
   redirect("/");
 }
 
+
+/**
+ * Coche les habitudes marquées « auto » dès qu'une série est saisie ce
+ * jour-là. On n'écrase jamais une saisie existante : si la journée a été
+ * marquée à la main, même en échec, c'est ce choix qui prime.
+ */
+async function autoCheckHabitsForSession(sessionId: number) {
+  await sql`
+    insert into habit_logs (habit_id, day, done)
+    select h.id, s.performed_on, true
+    from habits h
+    cross join sessions s
+    where s.id = ${sessionId}
+      and h.auto_from_session = true
+      and h.is_archived = false
+    on conflict (habit_id, day) do nothing
+  `;
+}
+
 /**
  * Ajoute une série. Seuls les champs qui ont un sens pour le type d'exercice
  * sont enregistrés, pour éviter des lignes à moitié remplies.
@@ -120,6 +146,7 @@ export async function addSet(formData: FormData) {
     insert into workout_sets (session_id, exercise_id, position, reps, weight_kg, duration_sec, distance_km)
     values (${sessionId}, ${exerciseId}, ${Number(posRows[0].next)}, ${reps}, ${weight}, ${seconds}, ${distance})
   `;
+  await autoCheckHabitsForSession(sessionId);
   revalidatePath(`/seance/${sessionId}`);
   revalidatePath("/");
 }
@@ -139,6 +166,7 @@ export async function repeatSet(formData: FormData) {
     returning session_id
   `;
   if (rows[0]) {
+    await autoCheckHabitsForSession(Number(rows[0].session_id));
     revalidatePath(`/seance/${Number(rows[0].session_id)}`);
     revalidatePath("/");
   }
@@ -223,17 +251,25 @@ export async function createHabit(formData: FormData) {
   revalidatePath("/");
 }
 
-/** Renommer compte : les habitudes « Projet 1/2/3 » sont là pour être adaptées. */
-export async function renameHabit(formData: FormData) {
+/**
+ * Un seul formulaire par habitude dans les réglages : nom, groupe, emoji,
+ * objectif et cochage automatique partent ensemble. Renommer compte — les
+ * habitudes « Projet 1/2/3 » sont là pour être adaptées.
+ */
+export async function updateHabitFromSettings(formData: FormData) {
   const id = toInt(formData.get("habit_id"));
   const name = toText(formData.get("name"));
   if (id === null || !name) return;
 
   const group = toText(formData.get("group_name"));
   const emoji = toText(formData.get("emoji"));
+  const target = Math.min(7, Math.max(0, toInt(formData.get("target_per_week")) ?? 0));
+  const auto = formData.get("auto_from_session") !== null;
 
   await sql`
-    update habits set name = ${name}, group_name = ${group}, emoji = ${emoji}
+    update habits
+    set name = ${name}, group_name = ${group}, emoji = ${emoji},
+        target_per_week = ${target}, auto_from_session = ${auto}
     where id = ${id}
   `;
   revalidatePath("/reglages");
@@ -262,3 +298,59 @@ export async function deleteHabit(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/stats");
 }
+
+// ── Accès ────────────────────────────────────────────────────────────────────
+
+export async function signIn(formData: FormData) {
+  const password = String(formData.get("password") ?? "");
+  const suite = toText(formData.get("suite")) ?? "/";
+  // On n'accepte qu'un chemin interne : une URL absolue ferait de cette page
+  // une redirection ouverte vers n'importe quel site.
+  const target = suite.startsWith("/") && !suite.startsWith("//") ? suite : "/";
+
+  if (!(await checkPassword(password))) {
+    redirect(`/connexion?erreur=1&suite=${encodeURIComponent(target)}`);
+  }
+
+  const token = await createToken();
+  if (token) {
+    (await cookies()).set(COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: MAX_AGE_SECONDS,
+      path: "/",
+    });
+  }
+  redirect(target);
+}
+
+export async function signOut() {
+  (await cookies()).delete(COOKIE_NAME);
+  redirect("/connexion");
+}
+
+// ── Objectifs ────────────────────────────────────────────────────────────────
+
+const GOAL_KEYS = [
+  "sessions_per_week",
+  "km_per_week",
+  "reps_per_week",
+  "hold_min_per_week",
+] as const;
+
+export async function updateGoals(formData: FormData) {
+  for (const key of GOAL_KEYS) {
+    const target = toFloat(formData.get(key));
+    if (target === null) continue;
+    await sql`
+      insert into goals (key, target, updated_at)
+      values (${key}, ${Math.max(0, target)}, now())
+      on conflict (key) do update set target = excluded.target, updated_at = now()
+    `;
+  }
+  revalidatePath("/reglages");
+  revalidatePath("/stats");
+  revalidatePath("/");
+}
+

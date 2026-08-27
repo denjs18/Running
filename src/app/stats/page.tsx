@@ -1,33 +1,46 @@
 import { BarStrip } from "@/components/BarStrip";
 import { CategoryBars } from "@/components/CategoryBars";
+import { GoalBars } from "@/components/GoalBars";
 import { HabitGrid, HabitGridLegend } from "@/components/HabitGrid";
 import { StatCard } from "@/components/StatCard";
 import { formatDayShort, formatDuration, formatKm } from "@/lib/format";
 import {
   getDailyVolume,
+  getGoals,
   getHabitStats,
+  getHabitWeekCounts,
   getPersonalRecords,
   getStreak,
   getTotalsSince,
   getVolumeByCategory,
+  getWeekProgress,
 } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function StatsPage() {
-  const [week, month, daily, byCategory, records, streak, habits] = await Promise.all([
-    getTotalsSince(7),
-    getTotalsSince(30),
-    getDailyVolume(30),
-    getVolumeByCategory(30),
-    getPersonalRecords(),
-    getStreak(),
-    getHabitStats(30),
-  ]);
+  const [week, month, daily, byCategory, records, streak, habits, goals, weekProgress, habitWeek] =
+    await Promise.all([
+      getTotalsSince(7),
+      getTotalsSince(30),
+      getDailyVolume(30),
+      getVolumeByCategory(30),
+      getPersonalRecords(),
+      getStreak(),
+      getHabitStats(30),
+      getGoals(),
+      getWeekProgress(),
+      getHabitWeekCounts(),
+    ]);
 
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-bold">Statistiques</h1>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold text-muted">Objectifs de la semaine</h2>
+        <GoalBars goals={goals} progress={weekProgress} />
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted">Habitudes (30 j)</h2>
@@ -37,7 +50,9 @@ export default async function StatsPage() {
             Aucune habitude suivie pour l&apos;instant.
           </p>
         ) : (
-          habits.map((habit) => <HabitGrid key={habit.id} habit={habit} />)
+          habits.map((habit) => (
+            <HabitGrid key={habit.id} habit={habit} weekWins={habitWeek[habit.id] ?? 0} />
+          ))
         )}
       </section>
 

@@ -66,6 +66,8 @@ export type Habit = {
   emoji: string | null;
   sort_order: number;
   is_archived: boolean;
+  target_per_week: number;
+  auto_from_session: boolean;
 };
 
 /**

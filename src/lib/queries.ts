@@ -279,7 +279,8 @@ export async function getVolumeByCategory(days: number) {
 
 export async function getHabits(): Promise<Habit[]> {
   const rows = await sql`
-    select id, name, kind, group_name, emoji, sort_order, is_archived
+    select id, name, kind, group_name, emoji, sort_order, is_archived,
+           target_per_week, auto_from_session
     from habits
     where is_archived = false
     order by sort_order, name
@@ -289,7 +290,8 @@ export async function getHabits(): Promise<Habit[]> {
 
 export async function getAllHabits(): Promise<Habit[]> {
   const rows = await sql`
-    select id, name, kind, group_name, emoji, sort_order, is_archived
+    select id, name, kind, group_name, emoji, sort_order, is_archived,
+           target_per_week, auto_from_session
     from habits
     order by is_archived, sort_order, name
   `;
@@ -300,7 +302,7 @@ export async function getAllHabits(): Promise<Habit[]> {
 export async function getHabitsForDay(day: string): Promise<HabitToday[]> {
   const rows = await sql`
     select h.id, h.name, h.kind, h.group_name, h.emoji, h.sort_order, h.is_archived,
-           l.done
+           h.target_per_week, h.auto_from_session, l.done
     from habits h
     left join habit_logs l on l.habit_id = h.id and l.day = ${day}::date
     where h.is_archived = false
@@ -430,4 +432,65 @@ export async function getSessionSummaryForDay(day: string): Promise<SessionSumma
     total_km: num(rows[0].total_km) ?? 0,
     exercise_names: (rows[0].exercise_names as string[]) ?? [],
   } as SessionSummary;
+}
+
+// ── Objectifs ────────────────────────────────────────────────────────────────
+
+export type Goals = {
+  sessions_per_week: number;
+  km_per_week: number;
+  reps_per_week: number;
+  hold_min_per_week: number;
+};
+
+const GOAL_DEFAULTS: Goals = {
+  sessions_per_week: 0,
+  km_per_week: 0,
+  reps_per_week: 0,
+  hold_min_per_week: 0,
+};
+
+export async function getGoals(): Promise<Goals> {
+  const rows = await sql`select key, target from goals`;
+  const goals = { ...GOAL_DEFAULTS };
+  for (const row of rows) {
+    const key = row.key as keyof Goals;
+    if (key in goals) goals[key] = Number(row.target);
+  }
+  return goals;
+}
+
+/**
+ * Avancement de la semaine en cours, du lundi à aujourd'hui — et non sur
+ * sept jours glissants : un objectif hebdomadaire se remet à zéro le lundi.
+ */
+export async function getWeekProgress(): Promise<PeriodTotals> {
+  const rows = await sql`
+    select count(distinct s.id)::int                          as sessions,
+           coalesce(sum(ws.reps), 0)::int                     as reps,
+           coalesce(sum(ws.duration_sec) filter (where e.kind = 'hold'), 0)::int as hold_sec,
+           coalesce(sum(ws.distance_km), 0)                   as km
+    from sessions s
+    left join workout_sets ws on ws.session_id = s.id
+    left join exercises e on e.id = ws.exercise_id
+    where s.performed_on >= date_trunc('week', current_date)::date
+  `;
+  const r = rows[0] ?? {};
+  return {
+    sessions: Number(r.sessions ?? 0),
+    reps: Number(r.reps ?? 0),
+    hold_sec: Number(r.hold_sec ?? 0),
+    km: num(r.km) ?? 0,
+  };
+}
+
+/** Habitudes tenues depuis lundi, pour les objectifs hebdomadaires. */
+export async function getHabitWeekCounts(): Promise<Record<number, number>> {
+  const rows = await sql`
+    select habit_id, count(*)::int as wins
+    from habit_logs
+    where done = true and day >= date_trunc('week', current_date)::date
+    group by habit_id
+  `;
+  return Object.fromEntries(rows.map((r) => [Number(r.habit_id), Number(r.wins)]));
 }

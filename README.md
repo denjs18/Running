@@ -60,28 +60,77 @@ depuis Réglages — c'est prévu pour.
   plutôt que supprimer : l'historique reste intact. La suppression définitive
   n'est proposée qu'après masquage, pour qu'elle demande deux gestes.
 
+## Objectifs
+
+Des cibles hebdomadaires, remises à zéro le lundi : nombre de séances,
+kilomètres, répétitions, minutes de tenue, et un objectif par habitude
+(« prière 7/7 », « projet 3/7 »). Un objectif à 0 masque sa jauge — pas de
+barre vide qui ne veut rien dire. Tout se règle dans Réglages.
+
+L'habitude « Sport » se coche toute seule dès qu'une série est saisie ce
+jour-là (réglable par habitude, case « cocher via les séances »). Une saisie
+faite à la main n'est jamais écrasée, même un ✕.
+
+## Accès
+
+L'app expose un suivi personnel : elle est protégée par un mot de passe
+unique, défini par la variable d'environnement `APP_PASSWORD`.
+
+- Le cookie déposé ne contient pas le mot de passe, mais une date
+  d'expiration signée avec lui (HMAC-SHA256) : infalsifiable sans le mot de
+  passe, et périmé au bout de ~13 mois.
+- **En production, sans `APP_PASSWORD` définie, l'app refuse toute
+  connexion** au lieu de s'ouvrir : un oubli de variable ne doit pas se
+  traduire par des données publiques. En local, l'absence de mot de passe
+  désactive simplement la demande.
+- Le verrou est posé dans `src/proxy.ts`, avant tout rendu — il couvre les
+  pages comme les routes d'export.
+
+## Installation sur le téléphone
+
+L'app est une PWA : depuis le navigateur, « Ajouter à l'écran d'accueil » lui
+donne une icône et un lancement plein écran, sans barre d'adresse.
+
+Le service worker est volontairement minimal : il rend l'app installable mais
+ne met **rien** en cache. Les pages sont rendues depuis la base, et un cache
+afficherait des habitudes cochées ou des séries périmées — pire que pas de
+mode hors-ligne du tout.
+
+## Exporter tes données
+
+Depuis Réglages : le JSON contient l'intégralité de la base (restaurable),
+les deux CSV s'ouvrent dans un tableur. Ces routes sont protégées par le même
+mot de passe que le reste.
+
 ## Mise en route
 
 1. Crée un projet sur [neon.tech](https://neon.tech) et copie la chaîne de
    connexion (celle qui contient `-pooler`).
 2. Configure l'environnement :
    ```sh
-   cp .env.example .env.local   # puis colle ta chaîne dans DATABASE_URL
+   cp .env.example .env.local   # colle DATABASE_URL, et APP_PASSWORD si tu veux le verrou en local
    npm install
-   npm run db:setup             # crée les tables et les exercices de départ
+   npm run db:setup             # crée les tables, les exercices et les habitudes
    npm run dev
    ```
 3. Ouvre <http://localhost:3000>.
 
-`db:setup` est rejouable sans risque : le schéma utilise `create table if not
-exists` et le seed `on conflict do nothing`. Rejouer la commande après une
-mise à jour ajoute les nouvelles tables sans toucher aux séances, aux
-habitudes ni aux exercices déjà enregistrés.
+`db:setup` est rejouable sans risque. Le schéma utilise `create table if not
+exists` pour les tables et `alter table ... add column if not exists` pour les
+colonnes ajoutées après coup — un `create table if not exists` seul
+n'ajouterait rien à une table déjà créée. Le seed des habitudes ne s'exécute
+que si la table est vide, pour ne pas ressusciter « Projet 1 » chez quelqu'un
+qui l'a renommé.
+
+Rejouer la commande après une mise à jour ajoute donc ce qui manque, sans
+toucher aux séances, aux habitudes ni aux exercices existants.
 
 ## Déploiement
 
 L'app fonctionne telle quelle sur Vercel : importe le dépôt et ajoute
-`DATABASE_URL` dans les variables d'environnement du projet. Le pilote Neon
+`DATABASE_URL` **et `APP_PASSWORD`** dans les variables d'environnement du
+projet. Sans la seconde, l'app se déploiera mais refusera toute connexion —
+c'est voulu. Le pilote Neon
 utilisé (`@neondatabase/serverless`) parle en HTTP, il n'y a donc pas de pool
 de connexions à gérer côté serverless.
 
@@ -97,15 +146,20 @@ Pas d'ORM : les requêtes sont écrites en SQL dans `src/lib/queries.ts` et les
 ## Structure
 
 ```
-db/schema.sql          tables et index (sport + habitudes)
+db/schema.sql          tables, index et migrations de colonnes
 db/seed.sql            exercices et habitudes de départ
 scripts/setup-db.mjs   joue les deux fichiers ci-dessus sur Neon
+src/proxy.ts           le verrou d'accès, avant tout rendu
+src/lib/auth.ts        signature et vérification du cookie de session
 src/lib/db.ts          connexion Neon (instanciée à la demande)
 src/lib/queries.ts     lectures
 src/lib/actions.ts     écritures (Server Actions)
 src/components/        cases à cocher, saisie des séries, graphiques
-src/app/               les quatre écrans
+src/app/               les écrans, le manifeste PWA et la route d'export
 ```
+
+> Note Next.js 16 : le fichier `middleware.ts` est déprécié, remplacé par
+> `proxy.ts` exportant une fonction `proxy`.
 
 Les tables `habits` / `habit_logs` et `sessions` / `workout_sets` sont
 indépendantes : ajouter l'un n'a pas touché à l'autre, et supprimer une

@@ -1,15 +1,16 @@
 import Link from "next/link";
+import { GoalBars } from "@/components/GoalBars";
 import { HabitChecklist } from "@/components/HabitChecklist";
-import { StatCard } from "@/components/StatCard";
 import { SubmitButton } from "@/components/SubmitButton";
 import { startSessionOnDay } from "@/lib/actions";
-import { formatDay, formatDuration, formatKm } from "@/lib/format";
+import { formatDay } from "@/lib/format";
 import {
   getDayScore,
+  getGoals,
   getHabitStats,
   getHabitsForDay,
   getSessionSummaryForDay,
-  getTotalsSince,
+  getWeekProgress,
 } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -30,11 +31,12 @@ export default async function TodayPage({
   // On accepte une date en query pour rattraper un jour oublié, jamais le futur.
   const day = jour && /^\d{4}-\d{2}-\d{2}$/.test(jour) && jour <= today ? jour : today;
 
-  const [habits, score, session, week, stats] = await Promise.all([
+  const [habits, score, session, goals, weekProgress, stats] = await Promise.all([
     getHabitsForDay(day),
     getDayScore(day),
     getSessionSummaryForDay(day),
-    getTotalsSince(7),
+    getGoals(),
+    getWeekProgress(),
     getHabitStats(30),
   ]);
 
@@ -113,17 +115,12 @@ export default async function TodayPage({
 
       <section>
         <div className="mb-2 flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold text-muted">Ces 7 derniers jours</h2>
+          <h2 className="text-sm font-semibold text-muted">Objectifs de la semaine</h2>
           <Link href="/stats" className="text-sm text-accent">
             Détail
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <StatCard label="Séances" value={String(week.sessions)} />
-          <StatCard label="Répétitions" value={String(week.reps)} />
-          <StatCard label="Tenue" value={formatDuration(week.hold_sec)} hint="équilibre, gainage" />
-          <StatCard label="Course" value={week.km > 0 ? formatKm(week.km) : "—"} />
-        </div>
+        <GoalBars goals={goals} progress={weekProgress} />
       </section>
     </div>
   );

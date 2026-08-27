@@ -66,3 +66,21 @@ create table if not exists habit_logs (
 );
 
 create index if not exists habit_logs_day_idx on habit_logs (day desc, habit_id);
+
+-- ── Objectifs et automatisations ────────────────────────────────────────────
+-- Ces colonnes arrivent après coup : « create table if not exists » ne les
+-- ajouterait pas à une base déjà créée, d'où les `alter table`.
+
+-- Objectif hebdomadaire d'une habitude (0 = pas d'objectif).
+alter table habits add column if not exists target_per_week integer not null default 0;
+
+-- Coche l'habitude automatiquement dès qu'une série est saisie ce jour-là.
+alter table habits add column if not exists auto_from_session boolean not null default false;
+
+-- Objectifs sport, en paires clé/valeur : sessions_per_week, km_per_week,
+-- reps_per_week, hold_min_per_week. 0 ou ligne absente = pas d'objectif.
+create table if not exists goals (
+  key        text        primary key,
+  target     numeric(8,2) not null default 0,
+  updated_at timestamptz not null default now()
+);

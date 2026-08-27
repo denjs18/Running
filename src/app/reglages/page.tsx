@@ -1,7 +1,9 @@
 import { createExercise, toggleExerciseArchived } from "@/lib/actions";
+import { AppSettings } from "@/components/AppSettings";
 import { HabitSettings } from "@/components/HabitSettings";
 import { SubmitButton } from "@/components/SubmitButton";
-import { getAllExercises, getAllHabits } from "@/lib/queries";
+import { getAllExercises, getAllHabits, getGoals } from "@/lib/queries";
+import { configuredPassword } from "@/lib/auth";
 import { CATEGORIES } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +15,11 @@ const KINDS = [
 ];
 
 export default async function SettingsPage() {
-  const [exercises, habits] = await Promise.all([getAllExercises(), getAllHabits()]);
+  const [exercises, habits, goals] = await Promise.all([
+    getAllExercises(),
+    getAllHabits(),
+    getGoals(),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -22,6 +28,13 @@ export default async function SettingsPage() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted">Habitudes suivies</h2>
         <HabitSettings habits={habits} />
+      </section>
+
+      <hr className="border-line" />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Objectifs, export et accès</h2>
+        <AppSettings goals={goals} authEnabled={configuredPassword() !== null} />
       </section>
 
       <hr className="border-line" />

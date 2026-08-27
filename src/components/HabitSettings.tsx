@@ -1,8 +1,8 @@
 import {
   createHabit,
   deleteHabit,
-  renameHabit,
   toggleHabitArchived,
+  updateHabitFromSettings,
 } from "@/lib/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import type { Habit } from "@/lib/types";
@@ -76,7 +76,7 @@ export function HabitSettings({ habits }: { habits: Habit[] }) {
               habit.is_archived ? "opacity-50" : ""
             }`}
           >
-            <form action={renameHabit} className="flex flex-col gap-2">
+            <form action={updateHabitFromSettings} className="flex flex-col gap-2">
               <input type="hidden" name="habit_id" value={habit.id} />
 
               <div className="flex gap-2">
@@ -102,10 +102,36 @@ export function HabitSettings({ habits }: { habits: Habit[] }) {
                 />
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="flex-1 text-[11px] text-muted">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="text-[11px] text-muted">
                   {habit.kind === "avoid" ? "à éviter" : "à faire"}
                 </span>
+
+                <label className="flex items-center gap-1.5 text-[11px] text-muted">
+                  objectif
+                  <input
+                    name="target_per_week"
+                    type="number"
+                    min={0}
+                    max={7}
+                    defaultValue={habit.target_per_week}
+                    aria-label={`Objectif hebdomadaire pour ${habit.name}`}
+                    className="w-12 rounded-lg border border-line bg-panel-2 px-1.5 py-1 text-right text-sm tabular-nums"
+                  />
+                  /sem.
+                </label>
+
+                <label className="flex items-center gap-1.5 text-[11px] text-muted">
+                  <input
+                    type="checkbox"
+                    name="auto_from_session"
+                    defaultChecked={habit.auto_from_session}
+                    className="size-3.5 accent-[var(--color-chart)]"
+                  />
+                  cocher via les séances
+                </label>
+
+                <span className="flex-1" />
                 <SubmitButton
                   pendingLabel="…"
                   className="rounded-lg border border-line px-3 py-1 text-xs active:bg-panel-2"

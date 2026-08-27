@@ -6,7 +6,13 @@ import type { HabitStats } from "@/lib/types";
  * tenu = pastille pleine, raté = pastille creuse cerclée, non renseigné =
  * point discret. Lisible en daltonisme comme en impression noir et blanc.
  */
-export function HabitGrid({ habit }: { habit: HabitStats }) {
+export function HabitGrid({
+  habit,
+  weekWins = 0,
+}: {
+  habit: HabitStats;
+  weekWins?: number;
+}) {
   const rate =
     habit.logged_30 > 0 ? Math.round((habit.wins_30 / habit.logged_30) * 100) : null;
 
@@ -18,7 +24,11 @@ export function HabitGrid({ habit }: { habit: HabitStats }) {
           {habit.name}
         </span>
         <span className="shrink-0 text-xs text-muted tabular-nums">
-          {rate === null ? "non renseigné" : `${rate}% · ${habit.wins_30}/${habit.logged_30}`}
+          {habit.target_per_week > 0
+            ? `${weekWins}/${habit.target_per_week} cette semaine`
+            : rate === null
+              ? "non renseigné"
+              : `${rate}% · ${habit.wins_30}/${habit.logged_30}`}
         </span>
       </figcaption>
 
